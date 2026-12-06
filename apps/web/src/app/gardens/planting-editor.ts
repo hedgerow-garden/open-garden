@@ -14,6 +14,9 @@ import {
   feetFromTreeSpacing,
   gramsFromInput,
   lengthUnit,
+  rootstockChoice,
+  rootstockOptions,
+  rootstockSupportNote,
   treeSpacingInput,
   weightUnit,
 } from '@hedgerow/garden-layout';
@@ -87,12 +90,32 @@ type Life = NonNullable<ClientPlanting['life']>;
         </select>
       </label>
       @if (life() === 'tree') {
-        <input
-          [attr.name]="'rootstock-' + p.id"
-          placeholder="Rootstock"
-          [ngModel]="rootstock() ?? p.rootstock ?? ''"
-          (ngModelChange)="rootstock.set($event)"
-        />
+        <label>
+          Rootstock
+          <select
+            [attr.name]="'rootstock-' + p.id"
+            [ngModel]="rootstock() ?? p.rootstock ?? ''"
+            (ngModelChange)="rootstock.set($event)"
+          >
+            <option value="">Not recorded</option>
+            @if (unlistedRootstock(); as typed) {
+              <option [value]="typed">{{ typed }} (as recorded)</option>
+            }
+            @for (group of rootstockGroups(); track group.sizeClass) {
+              <optgroup [label]="group.label">
+                @for (o of group.options; track o.value) {
+                  <option [value]="o.value">{{ o.label }}</option>
+                }
+              </optgroup>
+            }
+          </select>
+        </label>
+        @if (rootstockSupport(); as note) {
+          <p>{{ note }}</p>
+        }
+        @if (rootstockPicked()?.named?.notes; as notes) {
+          <p class="muted">{{ notes }}</p>
+        }
         <input
           type="number"
           min="0"
@@ -297,6 +320,17 @@ export class PlantingEditor {
   photo = signal<string | null>(null);
   lifeDraft = signal<Life | null>(null);
   rootstock = signal<string | null>(null);
+  readonly rootstockGroups = computed(() => rootstockOptions(this.planting()));
+  /** The rootstock as picked, or as saved. */
+  readonly rootstockPicked = computed(() =>
+    rootstockChoice(this.planting(), this.rootstock() ?? this.planting().rootstock),
+  );
+  readonly rootstockSupport = computed(() => rootstockSupportNote(this.rootstockPicked()));
+  /** A rootstock typed before they were picked from a list, kept so it is not lost. */
+  readonly unlistedRootstock = computed(() => {
+    const saved = this.planting().rootstock;
+    return saved && !rootstockChoice(this.planting(), saved) ? saved : null;
+  });
   years = signal<number | null>(null);
   /** Tree spacing as typed, with the units it was typed in. */
   spacing = signal<{ value: number | null; units: Units } | null>(null);
@@ -412,7 +446,7 @@ export class PlantingEditor {
       note: this.note() ?? p.note ?? null,
       photo: this.photo() ?? p.photo ?? null,
       life,
-      rootstock: this.rootstock() ?? p.rootstock ?? null,
+      rootstock: (this.rootstock() ?? p.rootstock) || null,
       yearsToFruit: numberOrNull(this.years() ?? p.yearsToFruit),
       spacingFeet: spacing ? typedFeet(spacing) : (p.spacingFeet ?? null),
       plantedYear: life === 'tree' ? (p.plantedYear ?? new Date().getFullYear()) : p.plantedYear,

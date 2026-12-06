@@ -17,8 +17,11 @@ import {
   formatSpacing,
   plantingDropOutcome,
   remainingGridCount,
-  sizeTreeBed,
+  rootstockChoice,
+  rootstockOptions,
+  plantTreeInBed,
   treeSpacingInches,
+  type RootstockOptionGroup,
 } from '@hedgerow/garden-layout';
 import { applyPlantingDrop, type DropTarget } from '@hedgerow/garden-layout/drop';
 import { dropTargetAt } from '@hedgerow/garden-layout/plan-drawing';
@@ -30,7 +33,7 @@ import type {
   PropertyAreaDto,
   SoilTestDto,
 } from '@hedgerow/shared-types';
-import { ROOTSTOCK_LABELS, type Rootstock } from '@hedgerow/shared-types';
+import { ROOTSTOCK_LABELS, ROOTSTOCKS } from '@hedgerow/shared-types';
 import { GardenPlanCanvas } from './garden-plan-canvas';
 import { PlantingTray } from './planting-tray';
 import { PlannerDraftService } from './planner-draft.service';
@@ -164,7 +167,10 @@ import { errorMessage } from '../ui/error-message';
                 [zone]="gardenZone()"
                 [bedEmpty]="!inBed().length"
                 [emptyBody]="emptyPlantingBody()"
-                [(rootstock)]="rootstock"
+                [rootstock]="shownRootstock()"
+                [rootstockGroups]="rootstockGroups()"
+                [rootstockSource]="rootstockSource()"
+                (rootstockChange)="onRootstock($event)"
                 (armDown)="onArmPointerDown($event.event, $event.plant)"
                 (armKey)="onArmKey($event)"
               />
@@ -235,8 +241,8 @@ export class GardenBedViewPage implements OnInit {
   selectedPlantingId = signal<string | null>(null);
   online = signal(typeof navigator === 'undefined' || navigator.onLine);
   gardenZone = signal<number | undefined>(undefined);
-  /** The rootstock a tree placed in this bed grows on; it sets the bed's size. */
-  rootstock = signal<Rootstock>('semiDwarf');
+  /** The rootstock, by name, for the next tree placed in this bed; it sets the bed's size. */
+  rootstock = signal(ROOTSTOCK_LABELS.semiDwarf);
   armedPlant = signal<PlantSummaryDto | null>(null);
   /** The property's areas, for the name of the area whose soil test applies. */
   areas = signal<PropertyAreaDto[]>([]);
@@ -346,6 +352,57 @@ export class GardenBedViewPage implements OnInit {
 
   inBed() {
     return this.draft()?.plantings.filter((p) => p.placement?.bedId === this.bedId) ?? [];
+  }
+
+  /** The tree growing in this bed, if it has one. */
+  bedTree(): LayoutPlantingDto | null {
+    return this.inBed().find((p) => p.plantType === 'tree') ?? null;
+  }
+
+  /** Whose rootstocks the panel offers: the bed's tree, else a tree waiting to be placed. */
+  rootstockSource(): LayoutPlantingDto | PlantSummaryDto | null {
+    const picked = this.armedPlant();
+    return this.bedTree() ?? (picked?.plantType === 'tree' ? picked : null);
+  }
+
+  /** The bed's tree's rootstock, or the one chosen for the next tree. */
+  shownRootstock(): string {
+    const tree = this.bedTree();
+    if (tree) return tree.rootstock ?? ROOTSTOCK_LABELS.semiDwarf;
+    // A named rootstock picked for another tree: the next one gets semi-dwarf, as placeTree does.
+    return rootstockChoice(this.rootstockSource() ?? {}, this.rootstock())
+      ? this.rootstock()
+      : ROOTSTOCK_LABELS.semiDwarf;
+  }
+
+  rootstockGroups(): RootstockOptionGroup[] {
+    const source = this.rootstockSource();
+    if (source) return rootstockOptions(source);
+    // No tree yet: only the size classes, which every tree has.
+    return ROOTSTOCKS.map((sizeClass) => ({
+      sizeClass,
+      label: ROOTSTOCK_LABELS[sizeClass],
+      options: [{ value: ROOTSTOCK_LABELS[sizeClass], label: ROOTSTOCK_LABELS[sizeClass] }],
+    }));
+  }
+
+  /**
+   * A rootstock picked in the panel: for the next tree, or for the bed's
+   * tree, whose bed then takes its spacing around the same center.
+   */
+  onRootstock(name: string) {
+    const tree = this.bedTree();
+    if (!tree) {
+      this.rootstock.set(name);
+      return;
+    }
+    const choice = rootstockChoice(tree, name);
+    const spacing = choice && treeSpacingInches(tree, choice);
+    if (!choice || !spacing) return;
+    const d = this.draft();
+    if (!d) return;
+    this.planner.edit(plantTreeInBed(d, this.bedId, { ...tree, rootstock: choice.name }, spacing));
+    this.refreshFlags();
   }
 
   slotsLeft(plant: PlantSummaryDto): number {
@@ -523,11 +580,12 @@ export class GardenBedViewPage implements OnInit {
       this.notices.error('A tree bed holds one tree');
       return;
     }
-    const spacing = treeSpacingInches(plant, this.rootstock());
+    const choice =
+      rootstockChoice(plant, this.rootstock()) ??
+      rootstockChoice(plant, ROOTSTOCK_LABELS.semiDwarf)!;
+    const spacing = treeSpacingInches(plant, choice);
     if (spacing === null) return;
-    const sized = sizeTreeBed(bed.geometry, spacing);
     const id = crypto.randomUUID();
-    const size = sized.geometry.lengthInches;
     const tree: LayoutPlantingDto = {
       id,
       plantId: plant.id,
@@ -538,33 +596,17 @@ export class GardenBedViewPage implements OnInit {
       family: plant.family ?? null,
       status: 'active',
       bedId: bed.id,
-      spacingInches: sized.spacingFeet * 12,
-      spacingFeet: sized.spacingFeet,
-      rootstock: ROOTSTOCK_LABELS[this.rootstock()],
+      spacingInches: spacing,
+      spacingFeet: null,
+      rootstock: choice.name,
+      rootstockSpacingInches: plant.rootstockSpacingInches ?? null,
+      namedRootstocks: plant.namedRootstocks ?? null,
       life: 'tree',
       startMethod: 'direct_seed',
       indoorStartedOn: null,
-      placement: { plantingId: id, bedId: bed.id, xInches: size / 2, yInches: size / 2 },
+      placement: null,
     };
-    this.planner.edit({
-      ...d,
-      beds: d.beds.map((b) => (b.id === bed.id ? { ...b, geometry: sized.geometry } : b)),
-      plantings: [
-        tree,
-        ...d.plantings.map((p) =>
-          p.placement?.bedId === bed.id
-            ? {
-                ...p,
-                placement: {
-                  ...p.placement,
-                  xInches: p.placement.xInches + sized.shiftX,
-                  yInches: p.placement.yInches + sized.shiftY,
-                },
-              }
-            : p,
-        ),
-      ],
-    });
+    this.planner.edit(plantTreeInBed(d, bed.id, tree, spacing));
     this.armedPlant.set(null);
     this.refreshFlags();
   }

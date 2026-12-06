@@ -296,6 +296,8 @@ export class PlannerDraftService {
             .create(this.gardenId, { ...body, seasonYear: this.season() ?? undefined })
             .then(() => undefined),
         deletePlanting: (id) => this.plantingsApi.remove(this.gardenId, id),
+        patchPlanting: (id, body) =>
+          this.plantingsApi.update(this.gardenId, id, body).then(() => undefined),
         putLayout: (body) => this.api.put(this.gardenId, body, this.season()),
       });
       this.saved = result;

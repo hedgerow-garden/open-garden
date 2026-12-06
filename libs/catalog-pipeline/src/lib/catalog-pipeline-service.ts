@@ -291,6 +291,7 @@ function toUpsert(
     providerExternalId: plant.providerExternalId,
     growingGuidance: plant.growingGuidance,
     rootstockSpacingInches: plant.rootstockSpacingInches,
+    namedRootstocks: plant.namedRootstocks,
     sowingTemperature: plant.sowingTemperature,
     soilPh: plant.soilPh,
     cropCoefficients: plant.cropCoefficients,

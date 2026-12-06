@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import type { FrostRelativeWeeksDto, PlantType, RootstockSpacingDto } from '@hedgerow/shared-types';
+import {
+  ROOTSTOCKS,
+  type FrostRelativeWeeksDto,
+  type NamedRootstockDto,
+  type PlantType,
+  type RootstockSpacingDto,
+} from '@hedgerow/shared-types';
 import { z } from 'zod';
 import { verifyCatalogAttestation } from './catalog-attestation';
 import type {
@@ -161,6 +167,23 @@ const window = z
 const dayRange = z.object({ min: z.number().int().positive(), max: z.number().int().positive() });
 const spacing = z.object({ inRow: z.number().positive() });
 const zones = z.object({ min: zoneNumber, max: zoneNumber });
+const rootstockClass = z.object({
+  spacingCm: spacing,
+  named: z
+    .array(
+      z.object({
+        id: slug,
+        name: z.string().min(1).max(40),
+        sizePercent: z
+          .object({ min: z.number().positive(), max: z.number().positive() })
+          .optional(),
+        spacingCm: spacing.optional(),
+        support: z.enum(['none', 'young', 'always']).optional(),
+        notes: z.string().max(300).optional(),
+      }),
+    )
+    .optional(),
+});
 
 const cropSchema = z.object({
   id: slug,
@@ -205,9 +228,9 @@ const cropSchema = z.object({
     .optional(),
   rootstocks: z
     .object({
-      dwarf: z.object({ spacingCm: spacing }).optional(),
-      semiDwarf: z.object({ spacingCm: spacing }).optional(),
-      standard: z.object({ spacingCm: spacing }).optional(),
+      dwarf: rootstockClass.optional(),
+      semiDwarf: rootstockClass.optional(),
+      standard: rootstockClass.optional(),
     })
     .optional(),
   varieties: z
@@ -374,6 +397,7 @@ function cropPlants(crop: Crop, family: string | null): ProviderPlant[] {
     waterIntervalDays: WATER_INTERVAL_DAYS[crop.water],
     fertilizeIntervalDays: crop.feeding ? FEED_INTERVAL_DAYS[crop.feeding] : null,
     rootstockSpacingInches: rootstocks(crop.rootstocks),
+    namedRootstocks: namedRootstocks(crop.rootstocks),
     sowingTemperature: crop.temperatureC
       ? {
           minC: crop.temperatureC.min,
@@ -430,6 +454,22 @@ function rootstocks(r: Crop['rootstocks']): RootstockSpacingDto | null {
   const size = (stock: { spacingCm: { inRow: number } } | undefined) =>
     stock ? inches(stock.spacingCm.inRow) : null;
   return { dwarf: size(r.dwarf), semiDwarf: size(r.semiDwarf), standard: size(r.standard) };
+}
+
+/** Each class's named rootstocks, class by class from dwarf to standard; null if none. */
+function namedRootstocks(r: Crop['rootstocks']): NamedRootstockDto[] | null {
+  const named = ROOTSTOCKS.flatMap((sizeClass) =>
+    (r?.[sizeClass]?.named ?? []).map((n) => ({
+      id: n.id,
+      name: n.name,
+      sizeClass,
+      sizePercent: n.sizePercent ?? null,
+      spacingInches: n.spacingCm ? inches(n.spacingCm.inRow) : null,
+      support: n.support ?? null,
+      notes: n.notes ?? null,
+    })),
+  );
+  return named.length ? named : null;
 }
 
 function guidance(w: Crop['windows']['indoorStart']): FrostRelativeWeeksDto | null {

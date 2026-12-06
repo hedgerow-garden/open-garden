@@ -1,5 +1,6 @@
 import type { PlantRepository } from '@hedgerow/plant-catalog-data';
 import type {
+  NamedRootstockDto,
   PageDto,
   PlantListQueryDto,
   PlantSummaryDto,
@@ -88,6 +89,7 @@ function toSummary(row: {
   dwarfSpacingInches?: number | null;
   semiDwarfSpacingInches?: number | null;
   standardSpacingInches?: number | null;
+  namedRootstocks?: NamedRootstockDto[] | null;
   family?: string | null;
   cropId?: string | null;
 }): PlantSummaryDto {
@@ -102,6 +104,7 @@ function toSummary(row: {
     spacingInches: row.spacingInches as number,
     illustrationUrl: null,
     rootstockSpacingInches: rootstockSpacing(row),
+    namedRootstocks: row.namedRootstocks ?? null,
     family: row.family ?? null,
     cropId: row.cropId ?? null,
   };

@@ -1,6 +1,6 @@
 import type { GardenRole } from './garden';
 import type { AreaKind, BedSite, BedStation, Mulch } from './placement';
-import type { PlantStatus, PlantType } from './plant';
+import type { NamedRootstockDto, PlantStatus, PlantType } from './plant';
 
 /** Household calendar date `YYYY-MM-DD`, or null when unset. */
 export type IsoDate = string;
@@ -83,7 +83,10 @@ export interface PlantingDto {
   note?: string | null;
   photo?: string | null;
   plantedYear?: number | null;
+  /** A tree's rootstock by name: a size class ("Standard") or a named one ("M.9"). */
   rootstock?: string | null;
+  /** Trees only: the crop's rootstocks sold under a name, to pick from. */
+  namedRootstocks?: NamedRootstockDto[] | null;
   yearsToFruit?: number | null;
   spacingFeet?: number | null;
   /** Each day something was picked from this planting, oldest first. */

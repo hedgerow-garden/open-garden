@@ -41,6 +41,18 @@ const maple = {
   plantType: 'tree' as const,
   status: 'deprecated' as const,
   spacingInches: 36,
+  dwarfSpacingInches: 24,
+  namedRootstocks: [
+    {
+      id: 'small',
+      name: 'Small',
+      sizeClass: 'dwarf' as const,
+      sizePercent: null,
+      spacingInches: null,
+      support: 'young' as const,
+      notes: null,
+    },
+  ],
 };
 
 export function createLayoutMemory() {
@@ -60,6 +72,8 @@ export function createLayoutMemory() {
       spacingInches: number | null;
       soilPhMin?: number;
       soilPhMax?: number;
+      dwarfSpacingInches?: number;
+      namedRootstocks?: typeof maple.namedRootstocks;
     }
   >([
     [tomato.id, tomato],
@@ -93,6 +107,9 @@ export function createLayoutMemory() {
     layoutYInches: number | null;
     startMethod: string;
     indoorStartedOn: string | null;
+    life?: string;
+    rootstock?: string | null;
+    spacingFeet?: number | null;
     createdAt: Date;
     updatedAt: Date;
   };
@@ -272,7 +289,11 @@ export function createLayoutMemory() {
     return row;
   }
 
-  function addPlanting(plantId: string, bedId: string | null = null) {
+  function addPlanting(
+    plantId: string,
+    bedId: string | null = null,
+    tree?: { life: string; rootstock: string | null; spacingFeet?: number },
+  ) {
     const now = new Date();
     const row: PlantingRow = {
       id: `planting-${++seq}`,
@@ -283,6 +304,7 @@ export function createLayoutMemory() {
       layoutYInches: null,
       startMethod: 'direct_seed',
       indoorStartedOn: null,
+      ...tree,
       createdAt: now,
       updatedAt: now,
     };

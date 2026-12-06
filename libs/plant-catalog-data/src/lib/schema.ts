@@ -16,7 +16,7 @@ import {
   primaryKey,
   check,
 } from 'drizzle-orm/pg-core';
-import type { PestControlsDto, PestRegionDto } from '@hedgerow/shared-types';
+import type { NamedRootstockDto, PestControlsDto, PestRegionDto } from '@hedgerow/shared-types';
 
 export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
@@ -119,6 +119,8 @@ export const plants = pgTable(
     dwarfSpacingInches: integer('dwarf_spacing_inches'),
     semiDwarfSpacingInches: integer('semi_dwarf_spacing_inches'),
     standardSpacingInches: integer('standard_spacing_inches'),
+    /** Trees only: rootstocks sold under a name, by size class; null if none. */
+    namedRootstocks: jsonb('named_rootstocks').$type<NamedRootstockDto[]>(),
     /** Air temperature range for growth and soil temperature to sow, °C (ADR 0025). */
     growMinC: real('grow_min_c'),
     growMaxC: real('grow_max_c'),

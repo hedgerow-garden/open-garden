@@ -31,6 +31,29 @@ export function rootstockSpacing(row: {
   return Object.values(spacing).some((v) => v !== null) ? spacing : null;
 }
 
+/** Whether a tree on a rootstock needs a stake or trellis: not at all, while young, or for life. */
+export type RootstockSupport = 'none' | 'young' | 'always';
+
+/**
+ * A rootstock sold under a name (M.9, Bud 9, Gisela 5), from the dataset.
+ * It belongs to one of the three size classes, whose spacing it takes unless
+ * it has its own. The name is unique within its crop, and a planting records
+ * its rootstock by that name (ADR 0021).
+ */
+export interface NamedRootstockDto {
+  id: string;
+  name: string;
+  sizeClass: Rootstock;
+  /** Tree size as a percent of a tree on standard (seedling) rootstock; null if unknown. */
+  sizePercent: { min: number; max: number } | null;
+  /** Its own spacing, where it differs from the class's; null to use the class's. */
+  spacingInches: number | null;
+  /** Null where the dataset doesn't say. */
+  support: RootstockSupport | null;
+  /** Hardiness, disease, and soil notes in the dataset's words; null if none. */
+  notes: string | null;
+}
+
 /** How much frost a crop survives: none, a light frost, or a hard frost. */
 export type FrostTolerance = 'tender' | 'half-hardy' | 'hardy';
 
@@ -48,6 +71,8 @@ export interface PlantSummaryDto {
   illustrationUrl: string | null;
   /** Trees only: spacing by rootstock, which sizes a tree's bed. */
   rootstockSpacingInches?: RootstockSpacingDto | null;
+  /** Trees only: the rootstocks sold under a name, by size class. */
+  namedRootstocks?: NamedRootstockDto[] | null;
   /** Botanical family by its common name, for rotation advice. */
   family?: string | null;
   /** The dataset crop this entry belongs to; names its icon. Null outside the dataset. */

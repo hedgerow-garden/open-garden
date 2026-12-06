@@ -218,6 +218,24 @@ describe('PlantRepository', () => {
     expect(updated).toMatchObject({ semiDwarfSpacingInches: 165, standardSpacingInches: 295 });
   });
 
+  it('stores a tree’s named rootstocks, and none when the catalog lists none', async () => {
+    const m9 = {
+      id: 'm9',
+      name: 'M.9',
+      sizeClass: 'dwarf' as const,
+      sizePercent: { min: 30, max: 50 },
+      spacingInches: null,
+      support: 'always' as const,
+      notes: 'Brittle roots.',
+    };
+    const [row] = await plantsRepo.upsertManyByVarietyKey([
+      variety('named-apple', { namedRootstocks: [m9] }),
+    ]);
+    expect((await plantsRepo.getById(row!.id))?.namedRootstocks).toEqual([m9]);
+    await plantsRepo.upsertManyByVarietyKey([variety('named-apple', { namedRootstocks: [] })]);
+    expect((await plantsRepo.getById(row!.id))?.namedRootstocks).toBeNull();
+  });
+
   it('treats % and _ in a search as literal characters', async () => {
     await plantsRepo.upsertByVarietyKey(variety('pct', { commonName: 'Odd 100% Plant' }));
     await plantsRepo.upsertByVarietyKey(variety('pct2', { commonName: 'Odd 1000 Plant' }));

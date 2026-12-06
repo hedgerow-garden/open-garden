@@ -17,6 +17,7 @@ import type {
   PlantType,
   CropCoefficientsDto,
   FrostTolerance,
+  NamedRootstockDto,
   RootstockSpacingDto,
   SoilPhDto,
   SowingTemperatureDto,
@@ -42,6 +43,7 @@ export interface PlantUpsertInput {
   providerExternalId: string | null;
   growingGuidance?: GrowingGuidanceDto | null;
   rootstockSpacingInches?: RootstockSpacingDto | null;
+  namedRootstocks?: NamedRootstockDto[] | null;
   sowingTemperature?: SowingTemperatureDto | null;
   soilPh?: SoilPhDto | null;
   cropCoefficients?: CropCoefficientsDto | null;
@@ -165,6 +167,7 @@ export class PlantRepository {
           dwarfSpacingInches: sql`excluded.dwarf_spacing_inches`,
           semiDwarfSpacingInches: sql`excluded.semi_dwarf_spacing_inches`,
           standardSpacingInches: sql`excluded.standard_spacing_inches`,
+          namedRootstocks: sql`excluded.named_rootstocks`,
           growMinC: sql`excluded.grow_min_c`,
           growMaxC: sql`excluded.grow_max_c`,
           sowSoilMinC: sql`excluded.sow_soil_min_c`,
@@ -348,6 +351,7 @@ function escapeLike(value: string): string {
 
 function catalogColumns(input: {
   rootstockSpacingInches?: RootstockSpacingDto | null;
+  namedRootstocks?: NamedRootstockDto[] | null;
   sowingTemperature?: SowingTemperatureDto | null;
   soilPh?: SoilPhDto | null;
   cropCoefficients?: CropCoefficientsDto | null;
@@ -379,6 +383,7 @@ function catalogColumns(input: {
     dwarfSpacingInches: r?.dwarf ?? null,
     semiDwarfSpacingInches: r?.semiDwarf ?? null,
     standardSpacingInches: r?.standard ?? null,
+    namedRootstocks: input.namedRootstocks?.length ? input.namedRootstocks : null,
   };
 }
 

@@ -59,6 +59,7 @@ function deps(overrides: Partial<PlannerSaveDeps> = {}): PlannerSaveDeps & {
   deleteBed: ReturnType<typeof vi.fn>;
   createPlanting: ReturnType<typeof vi.fn>;
   deletePlanting: ReturnType<typeof vi.fn>;
+  patchPlanting: ReturnType<typeof vi.fn>;
   putLayout: ReturnType<typeof vi.fn>;
 } {
   const saved = layout({
@@ -69,6 +70,7 @@ function deps(overrides: Partial<PlannerSaveDeps> = {}): PlannerSaveDeps & {
     deleteBed: vi.fn(async () => undefined),
     createPlanting: vi.fn(async () => undefined),
     deletePlanting: vi.fn(async () => undefined),
+    patchPlanting: vi.fn(async () => undefined),
     putLayout: vi.fn(async () => saved),
     ...overrides,
   } as never;
@@ -95,6 +97,25 @@ describe('savePlannerDraft', () => {
     await savePlannerDraft(layout(), before(), d);
     expect(order).toEqual(['bed', 'seed', 'put', 'del']);
     expect(d.deletePlanting).toHaveBeenCalledWith('old-seed');
+  });
+
+  it('saves a tree’s new rootstock and spacing before the bed resized for it', async () => {
+    const tree = { ...layout().plantings[0]!, life: 'tree' as const, spacingInches: 300 };
+    const saved = layout({ plantings: [{ ...tree, rootstock: 'Standard', spacingFeet: 25 }] });
+    const draft = layout({ plantings: [{ ...tree, rootstock: 'M.9', spacingFeet: 8 }] });
+    const order: string[] = [];
+    const d = deps({
+      patchPlanting: vi.fn(async () => {
+        order.push('patch');
+      }),
+      putLayout: vi.fn(async () => {
+        order.push('put');
+        return draft;
+      }),
+    });
+    await savePlannerDraft(draft, saved, d);
+    expect(order).toEqual(['patch', 'put']);
+    expect(d.patchPlanting).toHaveBeenCalledWith('seed-new', { rootstock: 'M.9', spacingFeet: 8 });
   });
 
   it('creates every new bed before any direct seed', async () => {

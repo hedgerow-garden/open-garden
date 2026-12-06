@@ -12,6 +12,17 @@ import { PlantsApiService } from '../plants/plants-api.service';
 import { NoticeService } from '../ui/notice.service';
 import { BedPlantPanel } from './bed-plant-panel';
 import { settled } from '../settled';
+import { rootstockOptions } from '@hedgerow/garden-layout';
+
+const m9 = {
+  id: 'm9',
+  name: 'M.9',
+  sizeClass: 'dwarf' as const,
+  sizePercent: { min: 30, max: 50 },
+  spacingInches: null,
+  support: 'always' as const,
+  notes: 'Brittle roots, so stake it for life.',
+};
 
 const plant = (
   id: string,
@@ -99,10 +110,35 @@ describe('BedPlantPanel', () => {
     expect(view.el.querySelector('select[name="rootstock"]')).not.toBeNull();
     await view.search();
     expect(view.place('apple')).not.toBeNull();
+  });
+
+  it('offers the tree’s named rootstocks and says what each needs', async () => {
+    const view = await render({ station: 'tree' });
+    const source = { namedRootstocks: [m9] };
+    view.fixture.componentRef.setInput('rootstockSource', source);
+    view.fixture.componentRef.setInput('rootstockGroups', rootstockOptions(source));
+    const picked: string[] = [];
+    view.fixture.componentInstance.rootstockChange.subscribe((name) => picked.push(name));
+    await settled(view.fixture);
     const select = view.el.querySelector<HTMLSelectElement>('select[name="rootstock"]')!;
-    select.value = 'dwarf';
+    expect([...select.options].map((o) => o.value)).toContain('M.9');
+    select.value = 'M.9';
     select.dispatchEvent(new Event('change'));
-    expect(view.fixture.componentInstance.rootstock()).toBe('dwarf');
+    expect(picked).toEqual(['M.9']);
+
+    view.fixture.componentRef.setInput('rootstock', 'M.9');
+    await settled(view.fixture);
+    expect(view.el.textContent).toContain('Stake or trellis it for life.');
+    expect(view.el.textContent).toContain('Brittle roots');
+  });
+
+  it('keeps a rootstock recorded before the list, so saving does not lose it', async () => {
+    const view = await render({ station: 'tree' });
+    view.fixture.componentRef.setInput('rootstockGroups', rootstockOptions({}));
+    view.fixture.componentRef.setInput('rootstock', 'From the orchard next door');
+    await settled(view.fixture);
+    const select = view.el.querySelector<HTMLSelectElement>('select[name="rootstock"]')!;
+    expect(select.options[0]!.textContent).toBe('From the orchard next door (as recorded)');
   });
 
   it('goes by the bed’s area when its station says otherwise', async () => {

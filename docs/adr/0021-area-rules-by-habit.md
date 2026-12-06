@@ -67,3 +67,5 @@ migration, and `garden_beds.kind` (`bed`/`orchard`) predated areas.
   household moves one on the plan.
 - A planting's rootstock is free text; only Bed View sets it from the three
   sizes. A tree placed from the plantings page keeps the catalog spacing.
+  [ADR 0052](0052-named-rootstocks.md) replaces the free text with the
+  crop's named rootstocks and the three sizes.

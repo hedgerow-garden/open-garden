@@ -15,6 +15,8 @@ export interface LayoutChanges {
   removedDirectSeedIds: string[];
   /** Saved beds no longer in the draft (an undo past their creation). */
   removedBedIds: string[];
+  /** Saved trees whose rootstock, and so spacing, changed since. */
+  changedTrees: Array<{ id: string; rootstock: string | null; spacingFeet: number | null }>;
   /** Bed shapes, walkways, or placements differ from the last save. */
   layoutChanged: boolean;
 }
@@ -50,6 +52,7 @@ export function layoutChanges(saved: GardenLayoutDto, draft: GardenLayoutDto): L
   );
   const draftIds = new Set(draft.plantings.map((p) => p.id));
   const draftBeds = new Set(draft.beds.map((b) => b.id));
+  const savedById = new Map(saved.plantings.map((p) => [p.id, p]));
   return {
     newBeds: draft.beds.filter((b) => !savedBeds.has(b.id)),
     newDirectSeeds: draft.plantings.filter(
@@ -57,6 +60,21 @@ export function layoutChanges(saved: GardenLayoutDto, draft: GardenLayoutDto): L
     ),
     removedDirectSeedIds: [...savedSeeds].filter((id) => !draftIds.has(id)),
     removedBedIds: [...savedBeds].filter((id) => !draftBeds.has(id)),
+    changedTrees: draft.plantings
+      .filter((p) => {
+        const before = savedById.get(p.id);
+        return (
+          p.life === 'tree' &&
+          before !== undefined &&
+          ((before.rootstock ?? null) !== (p.rootstock ?? null) ||
+            (before.spacingFeet ?? null) !== (p.spacingFeet ?? null))
+        );
+      })
+      .map((p) => ({
+        id: p.id,
+        rootstock: p.rootstock ?? null,
+        spacingFeet: p.spacingFeet ?? null,
+      })),
     layoutChanged: JSON.stringify(layoutPutBody(saved)) !== JSON.stringify(layoutPutBody(draft)),
   };
 }
@@ -68,7 +86,8 @@ export function hasLayoutChanges(changes: LayoutChanges): boolean {
     changes.newBeds.length > 0 ||
     changes.newDirectSeeds.length > 0 ||
     changes.removedDirectSeedIds.length > 0 ||
-    changes.removedBedIds.length > 0
+    changes.removedBedIds.length > 0 ||
+    changes.changedTrees.length > 0
   );
 }
 

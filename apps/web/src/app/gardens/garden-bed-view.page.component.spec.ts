@@ -78,7 +78,7 @@ async function render(
   extra: Partial<GardenLayoutDto> = {},
   areas: PropertyAreaDto[] = [],
 ) {
-  const plantingsApi = { remove: vi.fn(async () => undefined) };
+  const plantingsApi = { remove: vi.fn(async () => undefined), update: vi.fn(async () => ({})) };
   const layoutApi = { put: vi.fn(async () => planner.draft()!) };
   TestBed.configureTestingModule({
     providers: [
@@ -145,6 +145,57 @@ describe('GardenBedViewPage', () => {
     await vi.waitFor(() => expect(view.el.textContent).toContain('All changes saved'));
     expect(view.layoutApi.put).toHaveBeenCalledTimes(1);
     expect(view.planner.canUndo()).toBe(true);
+  });
+
+  it('a tree’s rootstock picked by name resizes its bed and is saved with it', async () => {
+    const apple: LayoutPlantingDto = {
+      ...planting('apple', 'direct_seed'),
+      plantType: 'tree',
+      life: 'tree',
+      spacingInches: 300,
+      spacingFeet: 25,
+      rootstock: 'Standard',
+      rootstockSpacingInches: { dwarf: 94, semiDwarf: 165, standard: 295 },
+      namedRootstocks: [
+        {
+          id: 'm9',
+          name: 'M.9',
+          sizeClass: 'dwarf',
+          sizePercent: { min: 30, max: 50 },
+          spacingInches: null,
+          support: 'always',
+          notes: null,
+        },
+      ],
+      placement: { plantingId: 'apple', bedId: 'b1', xInches: 150, yInches: 150 },
+    };
+    const geometry = {
+      originXInches: 0,
+      originYInches: 0,
+      lengthInches: 300,
+      widthInches: 300,
+      orientation: 0 as const,
+    };
+    const view = await render('owner', 10, {
+      beds: [{ id: 'b1', name: 'Tree', station: 'tree', geometry }],
+      plantings: [apple],
+    });
+    const select = view.el.querySelector<HTMLSelectElement>('select[name="rootstock"]')!;
+    expect(select.value).toBe('Standard');
+    select.value = 'M.9';
+    select.dispatchEvent(new Event('change'));
+    await settled(view.fixture);
+    expect(view.planner.draft()!.beds[0]!.geometry).toMatchObject({
+      lengthInches: 96,
+      widthInches: 96,
+    });
+    expect(view.el.textContent).toContain('Stake or trellis it for life.');
+    await vi.waitFor(() =>
+      expect(view.plantingsApi.update).toHaveBeenCalledWith('g1', 'apple', {
+        rootstock: 'M.9',
+        spacingFeet: 8,
+      }),
+    );
   });
 
   it('a viewer sees the bed without the plant panel or Undo', async () => {

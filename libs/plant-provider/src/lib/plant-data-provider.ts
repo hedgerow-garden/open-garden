@@ -6,6 +6,7 @@ import type {
   GrowingGuidanceDto,
   CropCoefficientsDto,
   FrostTolerance,
+  NamedRootstockDto,
   RootstockSpacingDto,
   SoilPhDto,
   SowingTemperatureDto,
@@ -32,6 +33,8 @@ export interface ProviderPlant {
   fertilizeIntervalDays?: number | null;
   growingGuidance?: GrowingGuidanceDto | null;
   rootstockSpacingInches?: RootstockSpacingDto | null;
+  /** Trees only: rootstocks sold under a name, by size class. */
+  namedRootstocks?: NamedRootstockDto[] | null;
   sowingTemperature?: SowingTemperatureDto | null;
   soilPh?: SoilPhDto | null;
   cropCoefficients?: CropCoefficientsDto | null;

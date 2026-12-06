@@ -1,12 +1,13 @@
 // Repository integration tests against a real PostgreSQL (PGlite): plantings —
 // the records whose loss would hurt most. Covers garden scoping, placement,
 // bed clean-up rules, season visibility, and harvest history.
+import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BedRepository } from './bed-repository';
 import { GardenRepository } from './garden-repository';
 import { PlantingAreaRepository } from './planting-area-repository';
 import { PlantingRepository } from './planting-repository';
-import { gardenSeasons } from './schema';
+import { gardenSeasons, plants } from './schema';
 import {
   createTestDb,
   gardenInput,
@@ -142,6 +143,48 @@ describe('PlantingRepository', () => {
       bedId: null,
       layoutXInches: null,
     });
+  });
+
+  it('lists a tree with its rootstock and the crop’s rootstocks to choose from', async () => {
+    const { garden, plant, bed } = await setup();
+    const named = [
+      {
+        id: 'm9',
+        name: 'M.9',
+        sizeClass: 'dwarf' as const,
+        sizePercent: null,
+        spacingInches: null,
+        support: 'always' as const,
+        notes: null,
+      },
+    ];
+    await t.db
+      .update(plants)
+      .set({ namedRootstocks: named, dwarfSpacingInches: 94 })
+      .where(eq(plants.id, plant.id));
+    const tree = await plantings.insert({
+      gardenId: garden.id,
+      plantId: plant.id,
+      bedId: bed.id,
+      plantedOn: null,
+      harvestedOn: null,
+      life: 'tree',
+      rootstock: 'M.9',
+      seasonYear: 2026,
+    });
+    const [forLayout] = (await plantings.listAllForLayout(garden.id)).filter(
+      (r) => r.id === tree.id,
+    );
+    expect(forLayout).toMatchObject({
+      rootstock: 'M.9',
+      dwarfSpacingInches: 94,
+      namedRootstocks: named,
+    });
+    const listed = (await plantings.listByGarden(garden.id, 1, 50)).items.find(
+      (r) => r.id === tree.id,
+    );
+    expect(listed?.namedRootstocks).toEqual(named);
+    expect((await plantings.getInGarden(garden.id, tree.id))?.namedRootstocks).toEqual(named);
   });
 
   it('clearing a bed deletes its direct-seeded plantings but keeps transplants', async () => {

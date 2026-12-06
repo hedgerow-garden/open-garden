@@ -5,6 +5,7 @@ import type {
   GardenRole,
   HarvestDto,
   HarvestTotalsDto,
+  NamedRootstockDto,
   PlantingCreateDto,
   PlantingDto,
   PlantingListDto,
@@ -540,6 +541,7 @@ function toPlantingDto(row: {
   photo?: string | null;
   plantedYear?: number | null;
   rootstock?: string | null;
+  namedRootstocks?: NamedRootstockDto[] | null;
   yearsToFruit?: number | null;
   spacingFeet?: number | null;
   createdAt: Date;
@@ -567,6 +569,7 @@ function toPlantingDto(row: {
     photo: row.photo ?? null,
     plantedYear: row.plantedYear ?? null,
     rootstock: row.rootstock ?? null,
+    namedRootstocks: row.namedRootstocks ?? null,
     yearsToFruit: row.yearsToFruit ?? null,
     spacingFeet: row.spacingFeet ?? null,
     createdAt: row.createdAt.toISOString(),

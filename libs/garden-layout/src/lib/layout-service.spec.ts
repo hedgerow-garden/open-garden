@@ -110,6 +110,33 @@ describe('LayoutService beds', () => {
 });
 
 describe('LayoutService placements', () => {
+  it('checks a tree against its own spacing, set by its rootstock, not the crop’s', async () => {
+    const mem = createLayoutMemory();
+    const bed = mem.addBed('Tree');
+    // The catalog says 36 in; on its dwarfing rootstock this tree needs 24.
+    const tree = mem.addPlanting('plant-maple', null, {
+      life: 'tree',
+      rootstock: 'Small',
+      spacingFeet: 2,
+    });
+    const put = {
+      beds: [
+        {
+          id: bed.id,
+          originXInches: 0,
+          originYInches: 0,
+          lengthInches: 24,
+          widthInches: 24,
+          orientation: 0 as const,
+        },
+      ],
+      areas: [],
+      placements: [{ plantingId: tree.id, bedId: bed.id, xInches: 12, yInches: 12 }],
+    };
+    const saved = await mem.service.put(mem.ownerId, mem.gardenId, put);
+    expect(saved.plantings.find((p) => p.id === tree.id)?.spacingInches).toBe(24);
+  });
+
   it('refuses a blocking spacing PUT and leaves the last valid snapshot', async () => {
     const mem = createLayoutMemory();
     const bed = mem.addBed('East');
@@ -364,5 +391,20 @@ describe('LayoutService soil', () => {
         ['Sweet Basil', null],
       ]),
     );
+  });
+
+  it('gives a tree its rootstock and the crop’s rootstocks to choose from, and other plantings none', async () => {
+    const mem = createLayoutMemory();
+    const tree = mem.addPlanting('plant-maple', null, { life: 'tree', rootstock: 'Small' });
+    mem.addPlanting(mem.tomato.id);
+    const layout = await mem.service.get(mem.ownerId, mem.gardenId);
+    const maple = layout.plantings.find((p) => p.id === tree.id);
+    expect(maple).toMatchObject({
+      rootstock: 'Small',
+      rootstockSpacingInches: { dwarf: 24, semiDwarf: null, standard: null },
+      namedRootstocks: [expect.objectContaining({ name: 'Small', support: 'young' })],
+    });
+    const tomato = layout.plantings.find((p) => p.commonName === 'Cherry Tomato');
+    expect(tomato).not.toHaveProperty('namedRootstocks');
   });
 });

@@ -446,6 +446,12 @@ describe('the bundled hedgerow-data release', () => {
       items.find((p) => p.varietyKey === 'dataset:fava-bean')?.growingGuidance?.fallSow,
     ).toEqual({ frostAnchor: 'first', weeksEarliest: -7, weeksLatest: -3, minZone: 8 });
     expect(items.find((p) => p.varietyKey === 'dataset:quince')?.plantType).toBe('tree');
+    // Named rootstocks, by size class, with what each asks of the household.
+    const apple = items.find((p) => p.varietyKey === 'dataset:apple');
+    expect(apple?.namedRootstocks).toContainEqual(
+      expect.objectContaining({ id: 'm9', name: 'M.9', sizeClass: 'dwarf', support: 'always' }),
+    );
+    expect(items.find((p) => p.varietyKey === 'dataset:fig')?.namedRootstocks).toBeNull();
   });
 
   it('is accepted on its provenance attestation alone', async () => {

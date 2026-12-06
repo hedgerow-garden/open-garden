@@ -50,9 +50,26 @@ describe('PlantingEditor', () => {
   });
 
   it('records a tree with rootstock, years to fruit, and spacing in feet', async () => {
-    const view = await render(planting({ plantedYear: null }));
+    const view = await render(
+      planting({
+        plantedYear: null,
+        namedRootstocks: [
+          {
+            id: 'm26',
+            name: 'M.26',
+            sizeClass: 'dwarf',
+            sizePercent: null,
+            spacingInches: null,
+            support: 'young',
+            notes: 'Sensitive to fire blight.',
+          },
+        ],
+      }),
+    );
     await view.type('life-p1', 'tree');
     await view.type('rootstock-p1', 'M.26');
+    expect(view.el.textContent).toContain('Stake it while it is young.');
+    expect(view.el.textContent).toContain('Sensitive to fire blight.');
     await view.type('years-p1', '3');
     await view.type('feet-p1', '12');
     view.button('Save planting')!.click();
@@ -63,6 +80,15 @@ describe('PlantingEditor', () => {
       spacingFeet: 12,
       plantedYear: new Date().getFullYear(),
     });
+  });
+
+  it('keeps a rootstock typed before they were listed, and records none when cleared', async () => {
+    const view = await render(planting({ life: 'tree', rootstock: 'Grafted by Gran' }));
+    const select = view.field<HTMLSelectElement>('rootstock-p1');
+    expect(select.value).toBe('Grafted by Gran');
+    await view.type('rootstock-p1', '');
+    view.button('Save planting')!.click();
+    expect(view.saved[0]).toMatchObject({ rootstock: null });
   });
 
   it('puts the saved date back after a rejected save reloads the planting', async () => {

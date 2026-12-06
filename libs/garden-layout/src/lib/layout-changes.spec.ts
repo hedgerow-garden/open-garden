@@ -57,6 +57,23 @@ describe('layoutChanges', () => {
     expect(changes.layoutChanged).toBe(true);
   });
 
+  it('saves a saved tree’s new rootstock and spacing, but not a new tree’s', () => {
+    const apple = { ...planting('apple', 'direct_seed'), life: 'tree' as const };
+    const before = { ...saved, plantings: [{ ...apple, rootstock: 'Standard', spacingFeet: 25 }] };
+    const draft = {
+      ...before,
+      plantings: [
+        { ...apple, rootstock: 'M.9', spacingFeet: 8 },
+        { ...planting('pear', 'direct_seed'), life: 'tree' as const, rootstock: 'Dwarf' },
+      ],
+    };
+    const changes = layoutChanges(before, draft);
+    expect(changes.changedTrees).toEqual([{ id: 'apple', rootstock: 'M.9', spacingFeet: 8 }]);
+    expect(
+      hasLayoutChanges(layoutChanges(before, { ...before, plantings: [draft.plantings[0]!] })),
+    ).toBe(true);
+  });
+
   it('deletes a removed direct seed, but only unplaces a transplant', () => {
     const draft = {
       ...saved,

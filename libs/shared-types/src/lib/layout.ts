@@ -1,5 +1,11 @@
 import type { GardenRole } from './garden';
-import type { PlantStatus, PlantType, SoilPhDto } from './plant';
+import type {
+  NamedRootstockDto,
+  PlantStatus,
+  PlantType,
+  RootstockSpacingDto,
+  SoilPhDto,
+} from './plant';
 import type { AreaKind, BedSite, BedStation, Mulch } from './placement';
 import type { IsoDate, SoilTestDto, StartMethod } from './planting';
 import type { ReminderItemDto } from './reminders';
@@ -65,7 +71,12 @@ export interface LayoutPlantingDto {
   cropId?: string | null;
   life?: 'annual' | 'perennial' | 'tree';
   spacingFeet?: number | null;
+  /** A tree's rootstock by name: a size class ("Standard") or a named one ("M.9"). */
   rootstock?: string | null;
+  /** Trees only: the crop's spacing on each size class, which sizes its bed. */
+  rootstockSpacingInches?: RootstockSpacingDto | null;
+  /** Trees only: the crop's rootstocks sold under a name. */
+  namedRootstocks?: NamedRootstockDto[] | null;
   /** The crop's soil pH range from the dataset, for soil test advice. */
   soilPh?: SoilPhDto | null;
 }

@@ -5,6 +5,7 @@ import type {
   LayoutPlantingDto,
   LayoutPutDto,
   PlantingCreateDto,
+  PlantingPatchDto,
 } from '@hedgerow/shared-types';
 
 export interface PlannerSaveDeps {
@@ -12,6 +13,7 @@ export interface PlannerSaveDeps {
   deleteBed: (id: string) => Promise<void>;
   createPlanting: (body: PlantingCreateDto) => Promise<void>;
   deletePlanting: (id: string) => Promise<void>;
+  patchPlanting: (id: string, body: PlantingPatchDto) => Promise<void>;
   putLayout: (body: LayoutPutDto) => Promise<GardenLayoutDto>;
 }
 
@@ -99,6 +101,10 @@ export async function savePlannerDraft(
         });
         postedPlantings.push(planting.id);
       }),
+    );
+    // Before the layout: the server checks a resized tree bed against its tree's saved spacing.
+    await Promise.all(
+      changes.changedTrees.map(({ id, ...patch }) => deps.patchPlanting(id, patch)),
     );
     const result = await deps.putLayout(layoutPutBody(draft));
     await Promise.all(changes.removedDirectSeedIds.map((id) => deps.deletePlanting(id)));

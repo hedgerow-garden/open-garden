@@ -4,12 +4,16 @@ import {
   computed,
   inject,
   input,
-  model,
   output,
   signal,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import {
+  rootstockChoice,
+  rootstockSupportNote,
+  type RootstockOptionGroup,
+} from '@hedgerow/garden-layout';
 import { RouterLink } from '@angular/router';
 import {
   allowsPlant,
@@ -17,11 +21,9 @@ import {
   type AreaKind,
   plantName,
   ROOTSTOCK_LABELS,
-  ROOTSTOCKS,
   type BedStation,
   type FavoriteListItemDto,
   type PlantSummaryDto,
-  type Rootstock,
 } from '@hedgerow/shared-types';
 import { FavoritesApiService } from '../favorites/favorites-api.service';
 import { PlantPicker } from '../plants/plant-picker';
@@ -44,13 +46,30 @@ import { errorMessage } from '../ui/error-message';
       @if (station() === 'tree') {
         <label>
           Rootstock
-          <select name="rootstock" [ngModel]="rootstock()" (ngModelChange)="rootstock.set($event)">
-            @for (r of rootstocks; track r) {
-              <option [value]="r">{{ rootstockLabels[r] }}</option>
+          <select
+            name="rootstock"
+            [ngModel]="rootstock()"
+            (ngModelChange)="rootstockChange.emit($event)"
+          >
+            @if (unlisted(); as typed) {
+              <option [value]="typed">{{ typed }} (as recorded)</option>
+            }
+            @for (group of rootstockGroups(); track group.sizeClass) {
+              <optgroup [label]="group.label">
+                @for (o of group.options; track o.value) {
+                  <option [value]="o.value">{{ o.label }}</option>
+                }
+              </optgroup>
             }
           </select>
         </label>
         <p class="muted">The tree's bed takes its spacing on this rootstock.</p>
+        @if (supportNote(); as note) {
+          <p>{{ note }}</p>
+        }
+        @if (choice()?.named?.notes; as notes) {
+          <p class="muted">{{ notes }}</p>
+        }
       }
       @if (!armedId()) {
         <p class="muted">Drag Place onto the bed, or tap Place then tap the bed.</p>
@@ -138,8 +157,6 @@ import { errorMessage } from '../ui/error-message';
 })
 export class BedPlantPanel implements OnInit {
   readonly plantName = plantName;
-  readonly rootstocks = ROOTSTOCKS;
-  readonly rootstockLabels = ROOTSTOCK_LABELS;
   private readonly favoritesApi = inject(FavoritesApiService);
   private readonly notices = inject(NoticeService);
   readonly picker = viewChild(PlantPicker);
@@ -155,8 +172,21 @@ export class BedPlantPanel implements OnInit {
   zone = input<number | undefined>(undefined);
   bedEmpty = input(false);
   emptyBody = input('');
-  /** The rootstock a tree placed in this bed grows on; it sets the bed's size. */
-  rootstock = model<Rootstock>('semiDwarf');
+  /** The rootstock, by name, of the bed's tree or of the next one placed; it sets the bed's size. */
+  rootstock = input(ROOTSTOCK_LABELS.semiDwarf);
+  /** The rootstocks to offer, by size class. */
+  rootstockGroups = input<RootstockOptionGroup[]>([]);
+  /** The tree whose named rootstocks are offered, for their notes; null before one is picked. */
+  rootstockSource = input<Pick<PlantSummaryDto, 'namedRootstocks'> | null>(null);
+  rootstockChange = output<string>();
+  readonly choice = computed(() => rootstockChoice(this.rootstockSource() ?? {}, this.rootstock()));
+  readonly supportNote = computed(() => rootstockSupportNote(this.choice()));
+  /** A rootstock recorded before it could be picked from a list, kept so it is not lost. */
+  readonly unlisted = computed(() => {
+    const value = this.rootstock();
+    const listed = this.rootstockGroups().some((g) => g.options.some((o) => o.value === value));
+    return listed ? null : value;
+  });
   armDown = output<{ event: PointerEvent; plant: PlantSummaryDto }>();
   /** Place chosen from the keyboard (Enter or Space), which sends no pointer events. */
   armKey = output<PlantSummaryDto>();

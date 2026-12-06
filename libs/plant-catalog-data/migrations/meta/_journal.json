@@ -204,6 +204,13 @@
       "when": 1796504910514,
       "tag": "0028_fall_sow_min_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796514444502,
+      "tag": "0029_named_rootstocks",
+      "breakpoints": true
     }
   ]
 }

@@ -71,6 +71,7 @@ export class PlantingRepository {
         cultivar: plants.cultivar,
         plantType: plants.plantType,
         status: plants.status,
+        namedRootstocks: plants.namedRootstocks,
       })
       .from(gardenPlantings)
       .innerJoin(plants, eq(gardenPlantings.plantId, plants.id))
@@ -129,6 +130,7 @@ export class PlantingRepository {
         plantType: plants.plantType,
         status: plants.status,
         spacingInches: plants.spacingInches,
+        namedRootstocks: plants.namedRootstocks,
       })
       .from(gardenPlantings)
       .innerJoin(plants, eq(gardenPlantings.plantId, plants.id))
@@ -276,6 +278,11 @@ export class PlantingRepository {
         soilPhMax: plants.soilPhMax,
         life: gardenPlantings.life,
         spacingFeet: gardenPlantings.spacingFeet,
+        rootstock: gardenPlantings.rootstock,
+        dwarfSpacingInches: plants.dwarfSpacingInches,
+        semiDwarfSpacingInches: plants.semiDwarfSpacingInches,
+        standardSpacingInches: plants.standardSpacingInches,
+        namedRootstocks: plants.namedRootstocks,
       })
       .from(gardenPlantings)
       .innerJoin(plants, eq(gardenPlantings.plantId, plants.id))

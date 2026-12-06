@@ -1,6 +1,7 @@
 import {
   AREA_KINDS,
   mulchOrNone,
+  rootstockSpacing,
   type AreaKind,
   type BedGeometryDto,
   type BedOrientation,
@@ -8,7 +9,9 @@ import {
   type LayoutBedDto,
   type GardenRole,
   type LayoutAreaDto,
+  type LayoutPlantingDto,
   type LayoutPutDto,
+  type NamedRootstockDto,
   type PlantStatus,
   type PlantType,
   type SoilPhDto,
@@ -145,7 +148,7 @@ export class LayoutService {
       const put = dto.placements.find((p) => p.plantingId === row.id);
       return {
         id: row.id,
-        spacingInches: row.spacingInches,
+        spacingInches: plantingSpacing(row),
         placement: put ? { bedId: put.bedId, xInches: put.xInches, yInches: put.yInches } : null,
       };
     });
@@ -153,7 +156,7 @@ export class LayoutService {
       beds: bedRows.map((row) => ({ id: row.id, geometry: toGeometry(row) })),
       plantings: plantingRows.map((row) => ({
         id: row.id,
-        spacingInches: row.spacingInches,
+        spacingInches: plantingSpacing(row),
         placement:
           row.bedId !== null && row.layoutXInches !== null && row.layoutYInches !== null
             ? { bedId: row.bedId, xInches: row.layoutXInches, yInches: row.layoutYInches }
@@ -267,15 +270,13 @@ export class LayoutService {
         plantType: row.plantType as PlantType,
         status: row.status as PlantStatus,
         bedId: row.bedId,
-        spacingInches: spacingInchesFor(
-          (row as { spacingFeet?: number | null }).spacingFeet,
-          row.spacingInches,
-        ),
+        spacingInches: plantingSpacing(row),
         spacingFeet: (row as { spacingFeet?: number | null }).spacingFeet ?? null,
         sunRequirements: (row as { sunRequirements?: string | null }).sunRequirements ?? null,
         family: (row as { family?: string | null }).family ?? null,
         cropId: (row as { cropId?: string | null }).cropId ?? null,
         soilPh: soilPhOf(row),
+        ...treeRootstocks(row),
         life: ((row as { life?: string }).life ?? 'annual') as 'annual' | 'perennial' | 'tree',
         startMethod: ((row as { startMethod?: string }).startMethod ??
           'direct_seed') as StartMethod,
@@ -317,6 +318,31 @@ export class LayoutService {
       areaSoilTests: [...soilTests.areas.values()],
     };
   }
+}
+
+/**
+ * A planting's spacing for every layout check: a tree's own, in feet, where
+ * it has one (its rootstock's), else the crop's from the catalog.
+ */
+function plantingSpacing(row: { spacingFeet?: number | null; spacingInches: number | null }) {
+  return spacingInchesFor(row.spacingFeet, row.spacingInches);
+}
+
+/** A tree's rootstock and the crop's rootstocks to choose from; nothing for other plantings. */
+function treeRootstocks(row: {
+  life?: string | null;
+  rootstock?: string | null;
+  dwarfSpacingInches?: number | null;
+  semiDwarfSpacingInches?: number | null;
+  standardSpacingInches?: number | null;
+  namedRootstocks?: NamedRootstockDto[] | null;
+}): Pick<LayoutPlantingDto, 'rootstock' | 'rootstockSpacingInches' | 'namedRootstocks'> {
+  if (row.life !== 'tree') return {};
+  return {
+    rootstock: row.rootstock ?? null,
+    rootstockSpacingInches: rootstockSpacing(row),
+    namedRootstocks: row.namedRootstocks ?? null,
+  };
 }
 
 function soilPhOf(row: { soilPhMin?: number | null; soilPhMax?: number | null }): SoilPhDto | null {
